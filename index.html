@@ -688,7 +688,7 @@ button,input,select,textarea{font-family:inherit}
     <button class="btn" type="button" id="hl" hidden title="Снять выделение"></button>
     <div class="hbar" id="hint-bar" role="status" hidden></div>
     <div class="hud bottom">
-      <span class="hint" id="hint3">Тяните, чтобы вращать. Нажмите на дверь или ящик, чтобы открыть</span>
+      <span class="hint" id="hint3">Тяните, чтобы повернуть мебель. Нажмите на дверь или ящик, чтобы открыть</span>
     </div>
   </div>
   <div class="toolbar" aria-label="Вид изделия">
@@ -4285,7 +4285,7 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
     window.addEventListener('resize',function(){if(S.mode==='free')paint()});
   })();
 
-  function refresh(){read();build();hlSet();updateUI();if(S.mode==='kitchen')renderPlan();$('hint3').textContent=S.mode==='kitchen'?'Тяните модуль, чтобы переставить его. Тяните фон, чтобы вращать':'Тяните, чтобы вращать. Нажмите на дверь или ящик, чтобы открыть';wallSay();paintMach();paintChecks();paintDecor();syncDraw();if($('work').dataset.view==='cut')paintCut();record();dirty=true}
+  function refresh(){read();build();hlSet();updateUI();if(S.mode==='kitchen')renderPlan();$('hint3').textContent=S.mode==='kitchen'?'Тяните модуль, чтобы переставить его. Фон поворачивает кухню, правая кнопка двигает вид, колесо приближает':'Тяните, чтобы повернуть мебель. Правая кнопка двигает вид, колесо приближает. Нажмите на дверь или ящик, чтобы открыть';wallSay();paintMach();paintChecks();paintDecor();syncDraw();if($('work').dataset.view==='cut')paintCut();record();dirty=true}
   var lastMode='single';
   function onForm(e){
     if(e.target.type==='range'&&!SOFT)SOFT=1; // пока тянут ползунок, в истории одна запись
@@ -4309,9 +4309,9 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
     dpr=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;
     canvas.width=Math.max(1,Math.round(W*dpr));canvas.height=Math.max(1,Math.round(H*dpr));dirty=true;
   }
-  var off=document.createElement('canvas'),octx=off.getContext('2d'),img=null,zb=null,tz=null,idb=null,IW=0,IH=0,SC=1,bufSC=1,downAt=null;
+  var off=document.createElement('canvas'),octx=off.getContext('2d'),img=null,zb=null,tz=null,idb=null,IW=0,IH=0,SC=1,MSC=1,bufSC=1,downAt=null;
   function ensureBuf(){
-    SC=(drag||spin)?1:Math.min(Math.max(dpr,1),W<640?1.25:1.5);
+    var mv=drag||spin||VY||VP||CT,full=Math.min(Math.max(dpr,1),W<640?1.25:1.5);if(!mv){var d1=DT/(bufSC*bufSC);MSC=d1*full*full<13?full:d1>30?0.7:1}SC=mv?MSC:full;
     var w=Math.max(1,Math.round(W*SC)),h=Math.max(1,Math.round(H*SC));
     if(w!==IW||h!==IH){IW=w;IH=h;off.width=w;off.height=h;img=octx.createImageData(w,h);zb=new Float32Array(w*h);tz=new Float32Array(w*h);idb=new Int32Array(w*h)}
     bufSC=SC;
@@ -4421,7 +4421,7 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
   }
   function roomBox(b){
     var kw=S.mode==='kitchen'&&K.wall?K.wall/10:0,x0=b[0]-60,x1=b[3]+60;if(kw){x0=Math.min(0,b[0]);x1=Math.max(kw,b[3])}
-    return [x0,x1,b[2]-0.4,b[2]+Math.max(300,b[5]-b[2]+190),Math.max(270,b[4]+20)];
+    return [x0,x1,b[2]-0.4,b[2]+Math.max(300,b[5]-b[2]+190,Math.hypot(b[3]-b[0],b[5]-b[2])+40),Math.max(270,b[4]+20)];
   }
   function draw(){
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
@@ -4431,33 +4431,48 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
     var XR=view.fronts==='xray';
     var bx=canvas.id==='stage'&&!NOGRID&&!PROJ?camBox():scene.bounds, ccx=(bx[0]+bx[3])/2, ccy=(bx[1]+bx[4])/2, ccz=(bx[2]+bx[5])/2;
     var cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+    var ROOM=ROOMON&&canvas.id==='stage'&&!NOGRID&&!PROJ,fcx=ccx,fcy=ccy,fcz=ccz,rmD=0;
+    if(ROOM){
+      var rq=roomBox(bx),rs=Math.max(bx[3]-bx[0],bx[4]-bx[1],(bx[5]-bx[2])*1.3),zk=clampN(1-(cam.zoom-1)*1.1,0,1);zk=zk*zk*(3-2*zk);
+      ccx+=clampN((rq[0]+rq[1])/2-ccx,-rs*0.5,rs*0.5)*zk;ccz+=clampN((rq[2]+rq[3])/2-ccz,-rs*0.55,rs*0.55)*zk;
+      rmD=Math.hypot(rq[1]-rq[0],rq[3]-rq[2]);
+    }
+    var LIVE=canvas.id==='stage'&&!NOGRID&&!PROJ,ry=LIVE?RY:cam.yaw,rc=Math.cos(ry),rn=Math.sin(ry),tc=Math.cos(cam.yaw-ry),ts=Math.sin(cam.yaw-ry),mvx=0,mvz=0;
+    if(ROOM){
+      // повёрнутая мебель отходит от стен ровно настолько, чтобы их не задевать
+      var hw=(bx[3]-bx[0])/2,hd=(bx[5]-bx[2])/2,xx=hw*Math.abs(tc)+hd*Math.abs(ts),xz=hw*Math.abs(ts)+hd*Math.abs(tc),oR=fcx+xx-rq[1],oL=rq[0]-fcx+xx;
+      mvz=xz-hd+4*Math.abs(ts);mvx=oR>0&&oL>0?(oL-oR)/2:oR>0?-Math.min(oR,-oL):oL>0?Math.min(oL,-oR):0;if(Math.abs(ts)<0.001&&tc>0)mvx=mvz=0;
+      ccx+=(fcx+mvx-ccx)*(1-zk);ccz+=(fcz+mvz-ccz)*(1-zk);
+    }
+    function RR(x,y,z){var x1=x*rc-z*rn,z1=x*rn+z*rc;return [x1,y*cp-z1*sp,y*sp+z1*cp]}
+    function TR(x,y,z){return RR(x-ccx,y-ccy,z-ccz)}
+    var bs=LIVE?TR(fcx+mvx,fcy,fcz+mvz):[0,0,0];
+    // точка мебели в координатах комнаты
+    function inRoom(x,z){x-=fcx;z-=fcz;return [fcx+mvx+x*tc-z*ts,fcz+mvz+x*ts+z*tc]}
     function R(x,y,z){var x1=x*cy-z*sy,z1=x*sy+z*cy;return [x1,y*cp-z1*sp,y*sp+z1*cp]}
-    function T(x,y,z){return R(x-ccx,y-ccy,z-ccz)}
+    function T(x,y,z){var q=R(x-fcx,y-fcy,z-fcz);return [q[0]+bs[0],q[1]+bs[1],q[2]+bs[2]]}
     // взрыв-схема: смещение детали от центра своего модуля
     function OFF(bb){
       if(!bb||!EX||bb[8]==='wall')return [0,0,0];
       var bs=bb[13]?bb[13].box:bb,c=[(bs[0]+bs[3])/2,(bs[1]+bs[4])/2,(bs[2]+bs[5])/2],uc=bb[9],o=[0,0,0];
       for(var i=0;i<3;i++){
         if(uc)o[i]+=(c[i]-uc[i])*EX*1.3;
-        if(scene.kitchen||scene.free)o[i]+=((uc||c)[i]-[ccx,ccy,ccz][i])*EX*(i===2?0.8:0.45);
+        if(scene.kitchen||scene.free)o[i]+=((uc||c)[i]-[fcx,fcy,fcz][i])*EX*(i===2?0.8:0.45);
       }
       return o;
     }
-    var size=Math.max(bx[3]-bx[0],bx[4]-bx[1],(bx[5]-bx[2])*1.3)*(1+EX*0.9), D=size*2.6, ex=(Math.max(bx[3]-bx[0],bx[5]-bx[2])+(bx[5]-bx[2])*0.6)*(1+EX*0.9), ey=(bx[4]-bx[1]+(bx[5]-bx[2])*0.35)*(1+EX*0.9), f=D*Math.min(W*0.8/ex,H*0.72/ey)*cam.zoom*(ROOMON&&canvas.id==='stage'&&!NOGRID&&!PROJ?0.84:1), oy=H*0.02, ox=0;
-    if(ROOMON&&canvas.id==='stage'&&!NOGRID&&!PROJ)ox=roomShift();
-    if(canvas.id==='stage')CV={f:f,D:D,ox:ox,oy:oy,cy:cy,sy:sy,cp:cp,sp:sp,c:[ccx,ccy,ccz],R:roomBox(bx),P:function(x,y,z){return P(T(x,y,z))}};
+    var size=Math.max(bx[3]-bx[0],bx[4]-bx[1],(bx[5]-bx[2])*1.3)*(1+EX*0.9), D=Math.max(size*2.6,rmD*1.65), ex=(Math.max(bx[3]-bx[0],bx[5]-bx[2])+(bx[5]-bx[2])*0.6)*(1+EX*0.9), ey=(bx[4]-bx[1]+(bx[5]-bx[2])*0.35)*(1+EX*0.9), f=(D+(ccz-fcz)*(0.12+0.8*rc*cp))*Math.min(W*0.8/ex,H*0.72/ey)*cam.zoom*(ROOM?0.8:1), ox=0, oy=H*0.02+(ROOM?(ccz-fcz)*sp*(0.62*rc-0.05)*f/D:0);
+    if(LIVE){
+      var an=ANCH||HO&&{p:HO,x:W/2,y:H/2};ANCH=null;
+      if(an){var aq=T(an.p[0],an.p[1],an.p[2]),az=Math.max(D*0.05,D-aq[2]);PX=an.x-W/2-ox-aq[0]*f/az;PY=an.y-H/2-oy+aq[1]*f/az}
+      // мебель нельзя увести из окна совсем
+      var e0=1e9,e1=-1e9,e2=1e9,e3=-1e9;for(var ci=0;ci<8;ci++){var cq=T(bx[ci&1?3:0],bx[ci&2?4:1],bx[ci&4?5:2]),cz=Math.max(D*0.05,D-cq[2]),cxx=W/2+ox+cq[0]*f/cz,cyy=H/2+oy-cq[1]*f/cz;e0=Math.min(e0,cxx);e1=Math.max(e1,cxx);e2=Math.min(e2,cyy);e3=Math.max(e3,cyy)}
+      PX=clampN(PX,W*0.2-e1,W*0.8-e0);PY=clampN(PY,H*0.2-e3,H*0.8-e2);ox+=PX;oy+=PY;
+    }
+    if(canvas.id==='stage')CV={f:f,D:D,ox:ox,oy:oy,cy:cy,sy:sy,cp:cp,sp:sp,c:[fcx,fcy,fcz],b:bs,PR:function(x,y,z){return P(TR(x,y,z))},R:roomBox(bx),P:function(x,y,z){return P(T(x,y,z))}};
     function P(q){var zc=D-q[2];return [W/2+ox+q[0]*f/zc,H/2+oy-q[1]*f/zc]}
     function PS(q){var zc=D-q[2];return [(W/2+ox+q[0]*f/zc)*SC,(H/2+oy-q[1]*f/zc)*SC,1/zc]}
-    var ROOM=ROOMON&&canvas.id==='stage'&&!NOGRID&&!PROJ;
     if(ROOM)drawRoom();else if(canvas.id==='stage'&&!NOGRID&&!PROJ&&sp>0.02)drawGrid();
-    function roomShift(){
-      var q=roomBox(bx);
-      function ext(L){var l=1e9,r=-1e9;L.forEach(function(p){var t=T(p[0],p[1],p[2]),x=t[0]*f/Math.max(D-t[2],D*0.35);l=Math.min(l,x);r=Math.max(r,x)});return [l,r]}
-      function box(x0,x1,y0,y1,z0,z1){var o=[];for(var i=0;i<8;i++)o.push([i&1?x1:x0,i&2?y1:y0,i&4?z1:z0]);return o}
-      var a=ext(box(q[0],q[1],0,0,q[2],q[3]).concat([[q[0],q[4],q[2]],[q[1],q[4],q[2]]])),p=ext(box(bx[0],bx[3],bx[1],bx[4],bx[2],bx[5])),m=Math.min(70,W*0.08);
-      var o=-(a[0]+a[1])/2*Math.min(1,1/cam.zoom),lo=-W/2+m-p[0],hi=W/2-m-p[1];
-      return lo>hi?0:clampN(o,lo,hi);
-    }
     function drawGrid(){
       var gs=50,gn=Math.min(24,Math.ceil(size*1.5/gs)),gx0=Math.round(ccx/gs)*gs,gz0=Math.round(ccz/gs)*gs,gc=(getComputedStyle(canvas).getPropertyValue('--grid')||'90,100,90').trim(),lv=[[],[],[],[],[]],gk=Math.min(1,sp/0.15);
       for(var gi=-gn;gi<=gn;gi++)for(var gj=-gn;gj<gn;gj++){
@@ -4467,22 +4482,23 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
       ctx.lineWidth=1;
       lv.forEach(function(L,k){
         ctx.strokeStyle='rgba('+gc+','+((k+1)*0.052*gk).toFixed(3)+')';ctx.beginPath();
-        L.forEach(function(e){var A=T(e[0],0,e[1]),B=T(e[2],0,e[3]);if(D-A[2]<D*0.12||D-B[2]<D*0.12)return;A=P(A);B=P(B);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1])});
+        L.forEach(function(e){var A=TR(e[0],0,e[1]),B=TR(e[2],0,e[3]);if(D-A[2]<D*0.12||D-B[2]<D*0.12)return;A=P(A);B=P(B);ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1])});
         ctx.stroke();
       });
     }
     // комната: пол плиткой 500 мм, задняя и боковые стены; стена, которая закрыла бы вид, не рисуется
     function drawRoom(){
-      var q=roomBox(bx),x0=q[0],x1=q[1],z0=q[2],z1=q[3],hh=q[4],th=6,sl=8,cam3=[ccx+D*cp*sy,ccy+D*sp,ccz+D*cp*cy],near=D*0.05;
+      var q=roomBox(bx),x0=q[0],x1=q[1],z0=q[2],z1=q[3],hh=q[4],th=6,sl=8,cam3=[ccx+D*cp*rn,ccy+D*sp,ccz+D*cp*rc],near=D*0.05;
       function pts(L){
-        var V=L.map(function(p){return T(p[0],p[1],p[2])}),o=[];
+        var V=L.map(function(p){return TR(p[0],p[1],p[2])}),o=[];
         V.forEach(function(a,i){var b=V[(i+1)%V.length],da=D-a[2]-near,db=D-b[2]-near;
           if(da>=0)o.push(P(a));if((da>=0)!==(db>=0)){var t=da/(da-db);o.push(P([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]))}});
         return o;
       }
       function trace(o){if(o.length<3)return false;ctx.beginPath();o.forEach(function(p,i){if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1])});ctx.closePath();return true}
-      function quad(L,fill){if(trace(pts(L))){ctx.fillStyle=fill;ctx.fill()}}
-      function grad(a,b,c0,c1){var A=P(T.apply(0,a)),B=T.apply(0,b);if(D-B[2]<near)B=[B[0]*0.3,B[1]*0.3,D-near*4];B=P(B);var g=ctx.createLinearGradient(A[0],A[1],B[0],B[1]);g.addColorStop(0,c0);g.addColorStop(1,c1);return g}
+      var WA=1;function quad(L,fill){if(WA>0.004&&trace(pts(L))){ctx.globalAlpha=WA;ctx.fillStyle=fill;ctx.fill();ctx.globalAlpha=1}}
+      function fade(v){v=clampN(v/(D*0.16),0,1);return v*v*(3-2*v)}
+      function grad(a,b,c0,c1){var A=P(TR.apply(0,a)),B=TR.apply(0,b);if(D-B[2]<near)B=[B[0]*0.3,B[1]*0.3,D-near*4];B=P(B);var g=ctx.createLinearGradient(A[0],A[1],B[0],B[1]);g.addColorStop(0,c0);g.addColorStop(1,c1);return g}
       var bk=cam3[2]>z0,lf=cam3[0]>x0,rt=cam3[0]<x1,up=cam3[1]>0,B=scene.b.filter(function(b){return b[8]!=='wall'});
       // пол и его торец
       var fx0=x0-th,fx1=x1+th,fz0=z0-th;
@@ -4501,13 +4517,13 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
         function seam(p,w){var o=pts([p,w,w]);if(o.length>1){ctx.beginPath();ctx.moveTo(o[0][0],o[0][1]);ctx.lineTo(o[1][0],o[1][1]);ctx.stroke()}}
         for(a=x0;a<x1+0.1;a+=50)seam([a,0,z0],[a,0,z1]);
         for(c=z0;c<z1+0.1;c+=50)seam([x0,0,c],[x1,0,c]);
-        soft(FL,B.filter(function(b){return b[1]<16}).map(function(b){var o=OFF(b);return [[b[0]-3+o[0],0,b[2]+o[2]],[b[3]+5+o[0],0,b[2]+o[2]],[b[3]+5+o[0],0,b[5]+9+o[2]],[b[0]-3+o[0],0,b[5]+9+o[2]]]}),0.62);
+        soft(FL,B.filter(function(b){return b[1]<16}).map(function(b){var o=OFF(b);return [[b[0]-4,b[2]-3],[b[3]+4,b[2]-3],[b[3]+4,b[5]+5],[b[0]-4,b[5]+5]].map(function(e){var m=inRoom(e[0]+o[0],e[1]+o[2]);return [m[0]+1,0,Math.max(z0,m[1]+3)]})}),0.62);
       }
       // стены
       if(bk){
-        var W0=[[x0,0,z0],[x1,0,z0],[x1,hh,z0],[x0,hh,z0]];
+        WA=fade(cam3[2]-z0);var W0=[[x0,0,z0],[x1,0,z0],[x1,hh,z0],[x0,hh,z0]];
         quad(W0,grad([ccx,hh,z0],[ccx,0,z0],'#f5f7f4','#dce1d9'));
-        soft(W0,B.map(function(b){return [[b[0]-1,b[1]-9,z0],[b[3]+6,b[1]-9,z0],[b[3]+6,b[4]-1,z0],[b[0]-1,b[4]-1,z0]]}),0.36);
+        soft(W0,B.map(function(b){var l=1e9,h=-1e9;[[0,2],[3,2],[3,5],[0,5]].forEach(function(e){var x=inRoom(b[e[0]],b[e[1]])[0];l=Math.min(l,x);h=Math.max(h,x)});return [[l-1,b[1]-9,z0],[h+6,b[1]-9,z0],[h+6,b[4]-1,z0],[l-1,b[4]-1,z0]]}),0.36/(1+mvz/45));
         quad([[x0,0,z0],[x1,0,z0],[x1,6,z0],[x0,6,z0]],'rgba(255,255,255,.75)');
       }
       function side(x,o){
@@ -4516,13 +4532,13 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
         if(cam3[2]>z1)quad([[x,0,z1],[o,0,z1],[o,hh,z1],[x,hh,z1]],'#b3b9b0');
         if(!bk)quad([[x,0,z0],[o,0,z0],[o,hh,z0],[x,hh,z0]],'#b3b9b0');
       }
-      if(lf)side(x0,x0-th);if(rt)side(x1,x1+th);
+      if(lf){WA=fade(cam3[0]-x0);side(x0,x0-th)}if(rt){WA=fade(x1-cam3[0]);side(x1,x1+th)}WA=fade(cam3[2]-z0);
       if(bk&&!lf)quad([[x0,0,z0],[x0,0,z0-th],[x0,hh,z0-th],[x0,hh,z0]],'#b3b9b0');
       if(bk&&!rt)quad([[x1,0,z0],[x1,0,z0-th],[x1,hh,z0-th],[x1,hh,z0]],'#b3b9b0');
       if(cam3[1]>hh){
         if(bk)quad([[x0,hh,z0],[x1,hh,z0],[x1,hh,z0-th],[x0,hh,z0-th]],'#c6ccc3');
-        if(lf)quad([[x0,hh,z0-th],[x0-th,hh,z0-th],[x0-th,hh,z1],[x0,hh,z1]],'#c6ccc3');
-        if(rt)quad([[x1,hh,z0-th],[x1+th,hh,z0-th],[x1+th,hh,z1],[x1,hh,z1]],'#c6ccc3');
+        if(lf)WA=fade(cam3[0]-x0);if(lf)quad([[x0,hh,z0-th],[x0-th,hh,z0-th],[x0-th,hh,z1],[x0,hh,z1]],'#c6ccc3');
+        if(rt)WA=fade(x1-cam3[0]);if(rt)quad([[x1,hh,z0-th],[x1+th,hh,z0-th],[x1+th,hh,z1],[x1,hh,z1]],'#c6ccc3');
       }
       // мягкая тень: силуэт на уменьшенном холсте, размытый сдвигами
       function soft(clip,L,al){
@@ -4536,7 +4552,7 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
           var g=b.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,w,h);g.globalCompositeOperation='lighter';g.globalAlpha=1/9;
           for(var i=-1;i<2;i++)for(var j=-1;j<2;j++)g.drawImage(a,i*e,j*e);var t=a;a=b;b=t;
         });
-        ctx.save();if(trace(pts(clip))){ctx.clip();ctx.globalAlpha=al;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(a,0,0,w*k,h*k)}ctx.restore();
+        ctx.save();if(trace(pts(clip))){ctx.clip();ctx.globalAlpha=al*WA;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(a,0,0,w*k,h*k)}ctx.restore();
       }
     }
     if(!ROOM){
@@ -4607,38 +4623,80 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
   }
 
   var drag=false;
+  var RY=cam.yaw,LT=0,DT=8,CT=null,VY=0,VP=0,VT=0,CALM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function nearYaw(a){return a+Math.round((cam.yaw-a)/(2*Math.PI))*2*Math.PI}
+  function stopCam(){CT=null;VY=VP=0;HO=null}
+  var PX=0,PY=0,ANCH=null,HO=null,PN=null,PMID=null,ZMAX=6;
+  // точка мебели, которая сейчас видна в этом месте окна
+  function under(x,y){
+    var v=CV;if(!v)return null;var i=Math.floor(y*bufSC)*IW+Math.floor(x*bufSC),iz=zb&&x>=0&&y>=0&&x<W&&y<H?zb[i]:0,zc=iz>0?1/iz:v.D-v.b[2];
+    var q=[(x-W/2-v.ox)*zc/v.f-v.b[0],-(y-H/2-v.oy)*zc/v.f-v.b[1],v.D-zc-v.b[2]],b=q[1]*v.cp+q[2]*v.sp,z1=-q[1]*v.sp+q[2]*v.cp;
+    return [q[0]*v.cy+z1*v.sy+v.c[0],b+v.c[1],-q[0]*v.sy+z1*v.cy+v.c[2]];
+  }
+  function zoomTo(z,x,y){
+    z=clampN(z,0.45,ZMAX);var k=z/cam.zoom;HO=null;
+    if(k<1&&cam.zoom<1.5){k=Math.pow(k,4);PX*=k;PY*=k;ANCH=null} // отдаляемся до общего вида: мебель возвращается в середину
+    else if(!ANCH||Math.abs(ANCH.x-x)+Math.abs(ANCH.y-y)>1)ANCH={p:under(x,y),x:x,y:y};
+    if(ANCH&&!ANCH.p)ANCH=null;cam.zoom=z;dirty=true;
+  }
+  function camTo(yaw,pitch,zoom,ry){VY=VP=0;HO=null;yaw=nearYaw(yaw);if(ry===undefined)ry=RY;if(CALM){RY=ry;cam.yaw=yaw;cam.pitch=pitch;cam.zoom=zoom;PX=PY=0;CT=null}else CT={yaw:yaw,pitch:pitch,zoom:zoom,ry:ry};dirty=true}
   function loop(){
-    if(spin&&!drag){cam.yaw+=0.006;dirty=true}
-    if(dirty){dirty=false;draw()}
+    var now=performance.now(),k=Math.min(3,(now-LT)/16.7);LT=now;
+    if(CT){
+      var e=1-Math.pow(0.82,k),dy=CT.yaw-cam.yaw,dp=CT.pitch-cam.pitch,dz=CT.zoom-cam.zoom;var dr=CT.ry-RY;cam.yaw+=dy*e;cam.pitch+=dp*e;if(CT.z)zoomTo(cam.zoom+dz*e,W/2,H/2);else{cam.zoom+=dz*e;PX-=PX*e;PY-=PY*e}RY+=dr*e;
+      if(Math.abs(dy)+Math.abs(dp)+Math.abs(dz)+Math.abs(dr)+(CT.z?0:(Math.abs(PX)+Math.abs(PY))/500)<0.002){if(!CT.z)PX=PY=0;RY=CT.ry;cam.yaw=CT.yaw;cam.pitch=CT.pitch;cam.zoom=CT.zoom;CT=null}dirty=true;
+    }else if(!drag&&(VY||VP)){
+      cam.yaw+=VY*k;cam.pitch=clampN(cam.pitch+VP*k,-0.15,1.3);var fr=Math.pow(0.9,k);VY*=fr;VP*=fr;if(Math.abs(VY)+Math.abs(VP)<0.0006)VY=VP=0;dirty=true;
+    }else if(spin&&!drag){
+      cam.yaw+=0.006*k;
+      dirty=true;
+    }
+    if(dirty){dirty=false;draw();if(drag||spin||VY||VP||CT)DT+=(performance.now()-now-DT)*0.2}
     requestAnimationFrame(loop);
   }
 
   // ---------- управление ----------
   var pts=new Map(), last=null, pinch=0;
+  function at3(e){var b=canvas.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]}
+  function hold(){HO=cam.zoom>1.25?under(W/2,H/2):null}
+  function mid2(){var v=Array.from(pts.values());return at3({clientX:(v[0][0]+v[1][0])/2,clientY:(v[0][1]+v[1][1])/2})}
+  canvas.addEventListener('contextmenu',function(e){e.preventDefault()});
   canvas.addEventListener('pointerdown',function(e){
-    canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);drag=true;last=[e.clientX,e.clientY];
-    if(pts.size===2){var v=Array.from(pts.values());pinch=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1])}
+    if(PN){e.stopImmediatePropagation();return}
+    if(e.pointerType==='touch'||pts.size||!(e.button===2||e.button===1||e.button===0&&(e.shiftKey||e.ctrlKey)))return;
+    e.preventDefault();e.stopImmediatePropagation();stopCam();canvas.setPointerCapture(e.pointerId);PN={id:e.pointerId,x:e.clientX,y:e.clientY};drag=true;canvas.style.cursor='move';
+  },true);
+  canvas.addEventListener('pointermove',function(e){
+    if(!PN||e.pointerId!==PN.id)return;e.stopImmediatePropagation();
+    PX+=e.clientX-PN.x;PY+=e.clientY-PN.y;PN.x=e.clientX;PN.y=e.clientY;dirty=true;
+  },true);
+  function endPan(e){if(!PN||e.pointerId!==PN.id)return;e.stopImmediatePropagation();PN=null;drag=false;dirty=true;canvas.style.cursor=''}
+  canvas.addEventListener('pointerup',endPan,true);canvas.addEventListener('pointercancel',endPan,true);
+  canvas.addEventListener('pointerdown',function(e){
+    canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);drag=true;stopCam();last=[e.clientX,e.clientY];if(pts.size===1)hold();
+    if(pts.size===2){var v=Array.from(pts.values());pinch=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);var c=mid2();PMID=under(c[0],c[1]);VY=VP=0}
   });
   canvas.addEventListener('pointermove',function(e){
     if(!pts.has(e.pointerId))return;
     pts.set(e.pointerId,[e.clientX,e.clientY]);
     if(pts.size===2){
       var v=Array.from(pts.values()),dd=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);
-      if(pinch>0){cam.zoom=Math.max(0.45,Math.min(3,cam.zoom*dd/pinch));dirty=true}
+      if(pinch>0&&PMID){var c=mid2();HO=null;cam.zoom=clampN(cam.zoom*dd/pinch,0.45,ZMAX);ANCH={p:PMID,x:c[0],y:c[1]};dirty=true}
       pinch=dd;return;
     }
     var dx=e.clientX-last[0],dy=e.clientY-last[1];last=[e.clientX,e.clientY];
-    cam.yaw+=dx*0.01;cam.pitch=Math.max(-0.15,Math.min(1.3,cam.pitch+dy*0.008));dirty=true;
+    var tn=e.timeStamp,q=16.7/Math.max(4,tn-VT);VT=tn;dx*=-0.0065;dy*=0.005;cam.yaw+=dx;cam.pitch=Math.max(-0.15,Math.min(1.3,cam.pitch+dy));VY=VY*0.6+clampN(dx*q,-0.09,0.09)*0.4;VP=VP*0.6+clampN(dy*q,-0.05,0.05)*0.4;dirty=true;
   });
-  function up(e){pts.delete(e.pointerId);dirty=true;if(pts.size===0)drag=false;else{var v=Array.from(pts.values())[0];last=[v[0],v[1]]}pinch=0}
+  function up(e){pts.delete(e.pointerId);dirty=true;if(pts.size===0){drag=false;if(CALM||e.timeStamp-VT>60+DT*3)VY=VP=0}else{var v=Array.from(pts.values())[0];last=[v[0],v[1]];hold()}pinch=0}
   canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
-  canvas.addEventListener('wheel',function(e){e.preventDefault();cam.zoom=Math.max(0.45,Math.min(3,cam.zoom*Math.exp(-e.deltaY*0.0012)));dirty=true},{passive:false});
-  $('zoom-in').onclick=function(){cam.zoom=Math.min(3,cam.zoom*1.15);dirty=true};
-  $('zoom-out').onclick=function(){cam.zoom=Math.max(0.45,cam.zoom/1.15);dirty=true};
-  $('view-front').onclick=function(){cam.yaw=0;cam.pitch=0.08;cam.zoom=1;dirty=true};
-  $('view-reset').onclick=function(){cam.yaw=S.mode!=='single'?-0.35:-0.62;cam.pitch=0.28;cam.zoom=1;dirty=true};
+  canvas.addEventListener('wheel',function(e){e.preventDefault();CT=null;var p=at3(e),d=e.deltaY*(e.deltaMode===1?33:1);zoomTo(cam.zoom*Math.exp(-(e.ctrlKey?clampN(d,-25,25)*0.01:clampN(d,-250,250)*0.0015)),p[0],p[1])},{passive:false});
+  function zBtn(k){var z=clampN((CT||cam).zoom*k,0.45,ZMAX),c=CT||cam,a=[c.yaw,c.pitch,CT?CT.ry:RY];if(CALM){zoomTo(z,W/2,H/2);return}camTo(a[0],a[1],z,a[2]);CT.z=1}
+  $('zoom-in').onclick=function(){zBtn(1.25)};
+  $('zoom-out').onclick=function(){zBtn(0.8)};
+  $('view-front').onclick=function(){camTo(0,0.08,1,0)};
+  $('view-reset').onclick=function(){var a=S.mode!=='single'?-0.35:-0.62;camTo(a,0.28,1,a)};
   var spinBtn=$('spin');
-  spinBtn.onclick=function(){spin=!spin;dirty=true;spinBtn.setAttribute('aria-pressed',spin?'true':'false')};
+  spinBtn.onclick=function(){spin=!spin;stopCam();if(spin)hold();dirty=true;spinBtn.setAttribute('aria-pressed',spin?'true':'false')};
   Array.prototype.forEach.call(document.querySelectorAll('[data-open]'),function(b){
     b.onclick=function(){
       OPEN={};
@@ -4660,7 +4718,7 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
   function rayTo(sx,sy,up,at){
     var v=CV,d=[(sx-W/2-v.ox)/v.f,-(sy-H/2-v.oy)/v.f,-1];
     function I(q){var y=q[1]*v.cp+q[2]*v.sp,z1=-q[1]*v.sp+q[2]*v.cp;return [q[0]*v.cy+z1*v.sy,y,-q[0]*v.sy+z1*v.cy]}
-    var o=I([0,0,v.D]).map(function(a,i){return a+v.c[i]}),w=I(d),k=up?2:1,t=(at-o[k])/w[k];
+    var o=I([-v.b[0],-v.b[1],v.D-v.b[2]]).map(function(a,i){return a+v.c[i]}),w=I(d),k=up?2:1,t=(at-o[k])/w[k];
     return t>0&&isFinite(t)?[o[0]+w[0]*t,o[1]+w[1]*t,o[2]+w[2]*t]:null;
   }
   function moveMod(cx,cy){
@@ -4798,7 +4856,7 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
     HOLD=false;try{localStorage.setItem('dask-auto',JSON.stringify(Object.assign({app:'dask-configurator',v:1},o)))}catch(e){}
     histBtns();
   }
-  function resetCam(){cam.yaw=S.mode!=='single'?-0.35:-0.62;cam.pitch=0.25;cam.zoom=1;dirty=true}
+  function resetCam(){stopCam();cam.yaw=RY=S.mode!=='single'?-0.35:-0.62;cam.pitch=0.25;cam.zoom=1;PX=PY=0;ANCH=null;dirty=true}
   $('undo').addEventListener('click',function(){step(-1)});$('redo').addEventListener('click',function(){step(1)});
   document.addEventListener('keydown',function(e){
     if(!(e.ctrlKey||e.metaKey)||e.altKey||e.defaultPrevented)return;
@@ -5072,17 +5130,17 @@ var SL0=SLIDES[slideKey()],un=SL0.k==='under',up=un?3.2:2.5,bh=Math.min(Math.max
       var t=String(Math.round(s*10)),w=ctx.measureText(t).width+10;if(w>L+26)return;
       var mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;ctx.fillStyle=bg;ctx.fillRect(mx-w/2,my-10,w,20);ctx.fillStyle=ink;ctx.fillText(t,mx,my+0.5);
     }
-    var o=Math.max(6,(x1-x0)*0.03),zf=z1+o;
-    if(rm&&S.mode==='kitchen'&&K.wall){var rb=roomBox(b);dim([rb[0],rb[4]-9,rb[2]],[rb[1],rb[4]-9,rb[2]],rb[1]-rb[0])}
+    var o=Math.max(6,(x1-x0)*0.03),bh=Math.cos(cam.yaw)<0,zf=bh?z0-o:z1+o;
+    if(rm&&S.mode==='kitchen'&&K.wall){var rb=roomBox(b);var pm=P3;P3=function(x,y,z){return CV.PR(x,y,z)};dim([rb[0],rb[4]-9,rb[2]],[rb[1],rb[4]-9,rb[2]],rb[1]-rb[0]);P3=pm}
     if(S.mode==='kitchen'&&K.lower.length){
       var few=W<700,gs=[];(scene.mods||[]).filter(function(m){return m.r==='lower'}).forEach(function(m){var g=gs[gs.length-1];if(!g||Math.abs(g.z-m.z)>0.05)gs.push(g={z:m.z,l:[]});g.l.push(m)});
       gs.forEach(function(g){
-        var zk=g.z+60+o,xe=null,xs=g.l[0].x;
+        var zk=bh?g.z-o:g.z+60+o,zt=bh?zk-o*3:zk+o*4.4,xe=null,xs=g.l[0].x;
         g.l.forEach(function(m){if(!few){if(xe!==null&&m.x-xe>0.5)dim([xe,y0,zk],[m.x,y0,zk],m.x-xe);dim([m.x,y0,zk],[m.x+m.w,y0,zk],m.w)}xe=m.x+m.w});
-        if(few||g.l.length>1)dim([xs,y0,few?zk:zk+o*4.4],[xe,y0,few?zk:zk+o*4.4],xe-xs);
+        if(few||g.l.length>1)dim([xs,y0,few?zk:zt],[xe,y0,few?zk:zt],xe-xs);
       });
     }else dim([x0,y0,zf],[x1,y0,zf],S.mode==='single'?S.w:x1-x0);
-    var hx=right?x0-o:x1+o;dim([hx,y0,z1],[hx,y1,z1],S.mode==='single'?S.h:y1);
+    var hx=x1+o,hz=z1,hb=-1e9;[[x1+o,z1],[x1+o,z0],[x0-o,z0],[x0-o,z1]].forEach(function(e){var v=P3(e[0],y1/2,e[1])[0];if(v>hb+0.5){hb=v;hx=e[0];hz=e[1]}});dim([hx,y0,hz],[hx,y1,hz],S.mode==='single'?S.h:y1);
     var dx=right?x1+o:x0-o;var zp=scene.parts.reduce(function(m,p){return Math.max(m,p.box[5])},z0);dim([dx,y0,z0],[dx,y0,zp],S.mode==='single'?S.d:zp-z0);
   }
 
